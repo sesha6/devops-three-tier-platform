@@ -1,0 +1,11 @@
+# EXAMPLE ONLY. Rename to backend.tf after creating the S3 bucket and configuring
+# the bucket name, state key and region for your own account.
+terraform {
+  backend "s3" {
+    bucket       = "REPLACE_WITH_YOUR_TERRAFORM_STATE_BUCKET"
+    key          = "devops-three-tier-lab/terraform.tfstate"
+    region       = "ap-south-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
