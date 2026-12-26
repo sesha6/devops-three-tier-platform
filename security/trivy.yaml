@@ -1,0 +1,10 @@
+# Shared Trivy defaults for local runs. CI may override flags explicitly.
+severity:
+  - HIGH
+  - CRITICAL
+ignore-unfixed: true
+scan:
+  scanners:
+    - vuln
+    - misconfig
+    - secret

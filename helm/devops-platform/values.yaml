@@ -1,0 +1,78 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/your-github-username/devops-three-tier-platform
+  tag: latest
+  pullPolicy: Always
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 5000
+
+app:
+  environment: lab
+  existingSecret: devops-platform-db
+  databaseUrlSecretKey: DATABASE_URL
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  fsGroup: 10001
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+terminationGracePeriodSeconds: 30
+
+database:
+  enabled: true
+  image: postgres:17-alpine
+  name: appdb
+  username: appuser
+  existingSecret: devops-platform-db
+  passwordSecretKey: POSTGRES_PASSWORD
+  persistence:
+    # false is convenient for a disposable kind lab. Set true and configure a StorageClass for durable data.
+    enabled: false
+    storageClass: ""
+    size: 2Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+
+ingress:
+  enabled: false
+  className: nginx
+  host: task-tracker.local
+  path: /
+
+monitoring:
+  serviceMonitor:
+    enabled: false
+    additionalLabels:
+      release: kube-prometheus-stack

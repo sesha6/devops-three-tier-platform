@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: devops-three-tier-platform
+  namespace: argocd
+spec:
+  project: default
+  source:
+    # Replace with your own public GitHub repository URL.
+    repoURL: https://github.com/YOUR_GITHUB_USERNAME/devops-three-tier-platform.git
+    targetRevision: main
+    path: helm/devops-platform
+    helm:
+      valueFiles:
+        - values-kind.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: devops-lab
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

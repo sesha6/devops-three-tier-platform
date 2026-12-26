@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: task-tracker-api
+  namespace: devops-lab
+  labels:
+    app.kubernetes.io/name: task-tracker-api
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: task-tracker-api
+  ports:
+    - name: http
+      port: 5000
+      targetPort: http

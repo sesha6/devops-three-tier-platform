@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DevOps Task Tracker</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <p class="eyebrow">DEVOPS THREE-TIER LAB</p>
+      <h1>Task Tracker</h1>
+      <p class="subtitle">A tiny app for practising containers, CI/CD and Kubernetes.</p>
+    </header>
+    <form id="task-form">
+      <label for="task-title">Add a task</label>
+      <div class="entry-row">
+        <input id="task-title" name="title" maxlength="200" placeholder="Example: Deploy app with Helm" required>
+        <button type="submit">Add task</button>
+      </div>
+    </form>
+    <p id="message" role="status" aria-live="polite"></p>
+    <section aria-labelledby="tasks-heading">
+      <div class="section-heading">
+        <h2 id="tasks-heading">Your tasks</h2>
+        <button id="refresh" class="secondary" type="button">Refresh</button>
+      </div>
+      <ul id="tasks" class="tasks"></ul>
+    </section>
+    <footer>Browser → Nginx → Flask API → PostgreSQL</footer>
+  </main>
+  <script>
+    const form = document.querySelector('#task-form');
+    const input = document.querySelector('#task-title');
+    const list = document.querySelector('#tasks');
+    const message = document.querySelector('#message');
+
+    async function loadTasks() {
+      try {
+        const response = await fetch('/api/tasks');
+        if (!response.ok) throw new Error(`API returned ${response.status}`);
+        const tasks = await response.json();
+        list.replaceChildren();
+        for (const task of tasks) {
+          const item = document.createElement('li');
+          const title = document.createElement('span');
+          title.textContent = task.title;
+          if (task.completed) title.classList.add('completed');
+          const actions = document.createElement('div');
+          actions.className = 'actions';
+          const toggle = document.createElement('button');
+          toggle.className = 'secondary';
+          toggle.textContent = task.completed ? 'Reopen' : 'Done';
+          toggle.addEventListener('click', async () => {
+            await fetch(`/api/tasks/${task.id}`, {
+              method: 'PATCH', headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({completed: !task.completed})
+            });
+            loadTasks();
+          });
+          const remove = document.createElement('button');
+          remove.className = 'danger';
+          remove.textContent = 'Delete';
+          remove.addEventListener('click', async () => {
+            await fetch(`/api/tasks/${task.id}`, {method: 'DELETE'});
+            loadTasks();
+          });
+          actions.append(toggle, remove);
+          item.append(title, actions);
+          list.append(item);
+        }
+        if (!tasks.length) list.innerHTML = '<li class="empty">No tasks yet. Add your first one.</li>';
+        message.textContent = '';
+      } catch (error) {
+        message.textContent = `Could not load tasks: ${error.message}`;
+      }
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const response = await fetch('/api/tasks', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({title: input.value})
+      });
+      if (!response.ok) {
+        const body = await response.json();
+        message.textContent = body.error || 'Could not add task';
+        return;
+      }
+      input.value = '';
+      await loadTasks();
+    });
+    document.querySelector('#refresh').addEventListener('click', loadTasks);
+    loadTasks();
+  </script>
+</body>
+</html>

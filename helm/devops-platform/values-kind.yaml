@@ -1,0 +1,11 @@
+# Overrides for the local kind cluster. Build and load the image first.
+image:
+  repository: devops-three-tier-platform
+  tag: local
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+database:
+  persistence:
+    enabled: false
