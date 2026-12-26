@@ -3,13 +3,14 @@ resource "aws_security_group" "instance" {
   description = "Outbound access for the optional SSM-managed lab EC2 instance"
   vpc_id      = var.vpc_id
 
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
+egress {
+  description = "Allow HTTPS to approved outbound destinations"
+  from_port   = 443
+  to_port     = 443
+  protocol    = "tcp"
 
+  cidr_blocks = var.allowed_egress_cidrs
+}
   tags = {
     Name = "${var.name}-instance-sg"
   }
