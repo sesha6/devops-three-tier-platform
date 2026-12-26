@@ -1,3 +1,4 @@
+
 name: CI - test, scan and publish
 
 on:
@@ -7,6 +8,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Required permissions for pushing images to GHCR
 permissions:
   contents: read
   packages: write
@@ -18,6 +20,7 @@ concurrency:
 jobs:
   test-and-scan:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
@@ -30,7 +33,10 @@ jobs:
           cache-dependency-path: app/requirements*.txt
 
       - name: Install dependencies
-        run: python -m pip install -r app/requirements-dev.txt
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r app/requirements.txt
+          pip install pytest ruff bandit pip-audit
 
       - name: Unit tests
         run: python -m pytest -q app/tests
@@ -39,7 +45,7 @@ jobs:
         run: ruff check app
 
       - name: Static security checks
-        run: bandit -q -r app -x app/tests --skip B104
+        run: bandit -q -n app -x app/tests --skip B104
 
       - name: Dependency vulnerability audit
         run: pip-audit -r app/requirements.txt
@@ -57,20 +63,28 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: test-and-scan
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
 
+      # Create lowercase image name
       - name: Build container image
         id: build
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/devops-three-tier-platform
         run: |
-          IMAGE_LOWER="$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')"
+          IMAGE_LOWER=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')
+
           echo "IMAGE_LOWER=$IMAGE_LOWER" >> "$GITHUB_ENV"
           echo "image=$IMAGE_LOWER" >> "$GITHUB_OUTPUT"
-          docker build -t "$IMAGE_LOWER:${GITHUB_SHA}" -t "$IMAGE_LOWER:latest" ./app
 
+          docker build \
+            -t "$IMAGE_LOWER:${GITHUB_SHA}" \
+            -t "$IMAGE_LOWER:latest" \
+            ./app
+
+      # Scan Docker image before publishing
       - name: Scan built image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -80,12 +94,16 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
 
+      # Correct GHCR authentication
       - name: Sign in to GitHub Container Registry
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Publish Docker image
       - name: Push immutable and convenience tags
         run: |
-          docker push "$IMAGE_LOWER:${GITHUB_SHA}"
-          docker push "$IMAGE_LOWER:latest"
+          docker push "${IMAGE_LOWER}:${GITHUB_SHA}"
+          docker push "${IMAGE_LOWER}:latest"
