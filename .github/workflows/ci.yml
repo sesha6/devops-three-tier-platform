@@ -72,7 +72,7 @@ jobs:
           docker build -t "$IMAGE_LOWER:${GITHUB_SHA}" -t "$IMAGE_LOWER:latest" ./app
 
       - name: Scan built image
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: ${{ steps.build.outputs.image }}:${{ github.sha }}
