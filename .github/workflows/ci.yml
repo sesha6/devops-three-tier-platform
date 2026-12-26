@@ -45,7 +45,7 @@ jobs:
         run: ruff check app
 
       - name: Static security checks
-        run: bandit -q -n app -x app/tests --skip B104
+        run: bandit -q -r app -x app/tests --skip B104
 
       - name: Dependency vulnerability audit
         run: pip-audit -r app/requirements.txt
