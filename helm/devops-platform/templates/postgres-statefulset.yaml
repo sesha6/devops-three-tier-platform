@@ -1,3 +1,4 @@
+
 {{- if .Values.database.enabled }}
 apiVersion: apps/v1
 kind: StatefulSet
@@ -19,12 +20,33 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
       automountServiceAccountToken: false
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+
       containers:
         - name: postgres
           image: {{ .Values.database.image | quote }}
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            capabilities:
+              drop:
+                - ALL
+
           ports:
             - name: postgres
               containerPort: 5432
+
           env:
             - name: POSTGRES_DB
               value: {{ .Values.database.name | quote }}
@@ -35,33 +57,55 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.database.existingSecret }}
                   key: {{ .Values.database.passwordSecretKey }}
+
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
+
             - name: init-script
               mountPath: /docker-entrypoint-initdb.d/001-init.sql
               subPath: init.sql
               readOnly: true
+
+            - name: postgres-tmp
+              mountPath: /tmp
+
+            - name: postgres-run
+              mountPath: /var/run/postgresql
+
           readinessProbe:
             exec:
-              command: ["sh", "-c", "pg_isready -U {{ .Values.database.username }} -d {{ .Values.database.name }}"]
+              command:
+                ["sh", "-c", "pg_isready -U {{ .Values.database.username }} -d {{ .Values.database.name }}"]
             initialDelaySeconds: 5
             periodSeconds: 5
+
           livenessProbe:
             exec:
-              command: ["sh", "-c", "pg_isready -U {{ .Values.database.username }} -d {{ .Values.database.name }}"]
+              command:
+                ["sh", "-c", "pg_isready -U {{ .Values.database.username }} -d {{ .Values.database.name }}"]
             initialDelaySeconds: 15
             periodSeconds: 10
+
           resources:
             {{- toYaml .Values.database.resources | nindent 12 }}
+
       volumes:
         - name: init-script
           configMap:
             name: {{ include "devops-platform.fullname" . }}-postgres-init
+
+        - name: postgres-tmp
+          emptyDir: {}
+
+        - name: postgres-run
+          emptyDir: {}
+
         {{- if not .Values.database.persistence.enabled }}
         - name: data
           emptyDir: {}
         {{- end }}
+
   {{- if .Values.database.persistence.enabled }}
   volumeClaimTemplates:
     - metadata:
@@ -76,3 +120,4 @@ spec:
             storage: {{ .Values.database.persistence.size }}
   {{- end }}
 {{- end }}
+
